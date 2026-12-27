@@ -3,7 +3,7 @@
  * Plugin Name:       ImgZ Image Compress
  * Plugin URI:        https://github.com/imgz06/imgz-image-compress
  * Description:       Lightweight, 100% local image compression for WordPress (JPEG, PNG & WebP). No signup, no API key, no external network requests.
- * Version:           1.2.2
+ * Version:           1.3.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            ImgZ.io
@@ -17,7 +17,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'IMGZ_IC_VERSION', '1.2.2' );
+define( 'IMGZ_IC_VERSION', '1.3.0' );
 define( 'IMGZ_IC_DIR', plugin_dir_path( __FILE__ ) );
 define( 'IMGZ_IC_URL', plugin_dir_url( __FILE__ ) );
 define( 'IMGZ_IC_OPTION', 'imgz_ic_settings' );
@@ -1080,20 +1080,32 @@ final class ImgZ_Image_Compress {
 			</div>
 
 			<div class="imgz-ic-card" style="background:linear-gradient(180deg,#f8fbff 0%,#fff 100%);">
-				<span class="imgz-ic-pill is-pending" style="margin-bottom:8px;"><?php esc_html_e( 'Free Local vs Cloud Pro', 'imgz-image-compress' ); ?></span>
-				<h3 style="margin-bottom:8px;"><?php esc_html_e( 'Need Cloud CDN & 24h Support?', 'imgz-image-compress' ); ?></h3>
-				<div style="font-size:12px;color:#334155;line-height:1.5;margin-bottom:10px;">
-					<div style="padding:6px 0;border-bottom:1px solid #f1f5f9;">
-						<strong><?php esc_html_e( 'Automated Background Compress & Optimize', 'imgz-image-compress' ); ?></strong><br>
-						<span style="color:#64748b;"><?php esc_html_e( 'Free: Local CPU (WP-Cron) · Pro: 10,000/mo Cloud Auto (AVIF/WebP, zero host CPU)', 'imgz-image-compress' ); ?></span>
+				<span class="imgz-ic-pill is-pending" style="margin-bottom:8px;"><?php esc_html_e( 'Unlock Pro Features', 'imgz-image-compress' ); ?></span>
+				<h3 style="margin-bottom:6px;"><?php esc_html_e( 'Upgrade to ImgZ Pro', 'imgz-image-compress' ); ?></h3>
+				<p style="font-size:12px;color:#475569;line-height:1.5;margin:0 0 10px;">
+					<?php esc_html_e( 'Download the full ImgZ Cloud Media plugin and connect your ImgZ.io Pro account — all Pro features unlock automatically.', 'imgz-image-compress' ); ?>
+				</p>
+				<div style="font-size:12px;color:#334155;line-height:1.5;margin-bottom:12px;">
+					<div style="padding:5px 0;border-bottom:1px solid #f1f5f9;">
+						<strong><?php esc_html_e( 'Automated Background Compress & Optimize', 'imgz-image-compress' ); ?></strong> <span style="padding:1px 6px;border-radius:999px;background:#eef2ff;color:#4338ca;font-size:10px;font-weight:800;">PRO</span><br>
+						<span style="color:#64748b;"><?php esc_html_e( '10,000/mo Cloud Auto (AVIF/WebP, zero host CPU)', 'imgz-image-compress' ); ?></span>
 					</div>
-					<div style="padding:6px 0;">
-						<strong><?php esc_html_e( 'Customer Support SLA', 'imgz-image-compress' ); ?></strong><br>
-						<span style="color:#64748b;"><?php esc_html_e( 'Free: Docs & GitHub · Pro: Priority Ticket (24h SLA)', 'imgz-image-compress' ); ?></span>
+					<div style="padding:5px 0;border-bottom:1px solid #f1f5f9;">
+						<strong><?php esc_html_e( 'Dynamic AVIF · Retina @2x · Focal Crop', 'imgz-image-compress' ); ?></strong> <span style="padding:1px 6px;border-radius:999px;background:#eef2ff;color:#4338ca;font-size:10px;font-weight:800;">PRO</span>
+					</div>
+					<div style="padding:5px 0;border-bottom:1px solid #f1f5f9;">
+						<strong><?php esc_html_e( 'Custom Domain · Watermark · WooCommerce', 'imgz-image-compress' ); ?></strong> <span style="padding:1px 6px;border-radius:999px;background:#eef2ff;color:#4338ca;font-size:10px;font-weight:800;">PRO</span>
+					</div>
+					<div style="padding:5px 0;">
+						<strong><?php esc_html_e( 'Customer Support SLA', 'imgz-image-compress' ); ?></strong> <span style="padding:1px 6px;border-radius:999px;background:#eef2ff;color:#4338ca;font-size:10px;font-weight:800;">PRO</span><br>
+						<span style="color:#64748b;"><?php esc_html_e( 'Priority Ticket (24h response guarantee)', 'imgz-image-compress' ); ?></span>
 					</div>
 				</div>
-				<a href="https://imgz.io/en/wordpress" target="_blank" rel="noopener noreferrer" class="button button-primary" style="width:100%;text-align:center;">
-					<?php esc_html_e( 'Explore ImgZ Cloud Pro ($39/yr) ↗', 'imgz-image-compress' ); ?>
+				<a href="https://imgz.io/en/wordpress" target="_blank" rel="noopener noreferrer" class="button button-primary" style="width:100%;text-align:center;margin-bottom:6px;">
+					<?php esc_html_e( 'Upgrade to Pro — Get Full Plugin ↗', 'imgz-image-compress' ); ?>
+				</a>
+				<a href="https://imgz.io/downloads/imgz-cloud-media.zip" target="_blank" rel="noopener noreferrer" class="button" style="width:100%;text-align:center;">
+					<?php esc_html_e( 'Download ImgZ Cloud Media (.zip) ↗', 'imgz-image-compress' ); ?>
 				</a>
 			</div>
 		</aside>
@@ -1232,6 +1244,30 @@ final class ImgZ_Image_Compress {
 								<span id="imgzIcSaveMsg" style="font-size:12.5px;color:#059669;font-weight:700;"></span>
 							</div>
 						</form>
+					</div>
+
+					<div class="imgz-ic-card" style="border-color:#c7d2fe;background:linear-gradient(180deg,#f8faff 0%,#fff 100%);">
+						<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+							<h3 style="margin:0;"><?php esc_html_e( 'Pro Cloud & Image Optimizer Features', 'imgz-image-compress' ); ?> <span style="padding:2px 8px;border-radius:999px;background:#eef2ff;color:#4338ca;font-size:11px;font-weight:800;margin-left:4px;">PRO</span></h3>
+							<a href="https://imgz.io/en/wordpress" target="_blank" rel="noopener noreferrer" class="button button-primary button-small"><?php esc_html_e( 'Upgrade to Pro →', 'imgz-image-compress' ); ?></a>
+						</div>
+						<p style="margin:0 0 12px;font-size:12.5px;color:#475569;line-height:1.5;">
+							<?php esc_html_e( 'This free standalone plugin stays 100% offline with zero API keys. To unlock Pro features, install the full ImgZ Cloud Media plugin and connect your ImgZ.io Pro account — everything unlocks automatically.', 'imgz-image-compress' ); ?>
+						</p>
+						<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;font-size:12.5px;color:#334155;">
+							<label style="display:flex;align-items:center;gap:6px;opacity:.75;cursor:not-allowed;"><input type="checkbox" disabled /> <span><?php esc_html_e( 'Cloud Auto Compress & Optimize (10,000/mo)', 'imgz-image-compress' ); ?></span></label>
+							<label style="display:flex;align-items:center;gap:6px;opacity:.75;cursor:not-allowed;"><input type="checkbox" disabled /> <span><?php esc_html_e( 'Dynamic AVIF + WebP Auto-Negotiation', 'imgz-image-compress' ); ?></span></label>
+							<label style="display:flex;align-items:center;gap:6px;opacity:.75;cursor:not-allowed;"><input type="checkbox" disabled /> <span><?php esc_html_e( 'Retina @2x DPR & Smart Focal Crop (fx/fy)', 'imgz-image-compress' ); ?></span></label>
+							<label style="display:flex;align-items:center;gap:6px;opacity:.75;cursor:not-allowed;"><input type="checkbox" disabled /> <span><?php esc_html_e( '50 GB Global Cloud CDN (5 WP Sites)', 'imgz-image-compress' ); ?></span></label>
+							<label style="display:flex;align-items:center;gap:6px;opacity:.75;cursor:not-allowed;"><input type="checkbox" disabled /> <span><?php esc_html_e( 'Custom CDN Domains (up to 5 + Auto SSL)', 'imgz-image-compress' ); ?></span></label>
+							<label style="display:flex;align-items:center;gap:6px;opacity:.75;cursor:not-allowed;"><input type="checkbox" disabled /> <span><?php esc_html_e( 'Cloud Watermark & WooCommerce Galleries', 'imgz-image-compress' ); ?></span></label>
+							<label style="display:flex;align-items:center;gap:6px;opacity:.75;cursor:not-allowed;"><input type="checkbox" disabled /> <span><?php esc_html_e( 'In-Place Replace · Migrator · Multisite', 'imgz-image-compress' ); ?></span></label>
+							<label style="display:flex;align-items:center;gap:6px;opacity:.75;cursor:not-allowed;"><input type="checkbox" disabled /> <span><?php esc_html_e( 'Priority Ticket Support (24h SLA)', 'imgz-image-compress' ); ?></span></label>
+						</div>
+						<div style="margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+							<a href="https://imgz.io/downloads/imgz-cloud-media.zip" target="_blank" rel="noopener noreferrer" class="button"><?php esc_html_e( 'Download Full Plugin (ImgZ Cloud Media) ↗', 'imgz-image-compress' ); ?></a>
+							<a href="https://imgz.io/en/pro" target="_blank" rel="noopener noreferrer" style="font-size:12.5px;font-weight:700;text-decoration:none;"><?php esc_html_e( 'See Pro Plans ($39/yr) →', 'imgz-image-compress' ); ?></a>
+						</div>
 					</div>
 
 					<div class="imgz-ic-card" style="background:#f8fafc;">
