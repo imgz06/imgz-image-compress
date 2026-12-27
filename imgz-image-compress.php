@@ -2,8 +2,8 @@
 /**
  * Plugin Name:       ImgZ Image Compress
  * Plugin URI:        https://github.com/imgz06/imgz-image-compress
- * Description:       Lightweight, visually lossless local image compression for WordPress (JPEG, PNG & WebP) with optional ImgZ.io account sync, backup/restore, and live quota tracking.
- * Version:           1.1.4
+ * Description:       Lightweight, 100% local image compression for WordPress (JPEG, PNG & WebP). No signup, no API key, no external network requests.
+ * Version:           1.2.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            ImgZ.io
@@ -17,16 +17,11 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'IMGZ_IC_VERSION', '1.1.4' );
+define( 'IMGZ_IC_VERSION', '1.2.0' );
 define( 'IMGZ_IC_DIR', plugin_dir_path( __FILE__ ) );
 define( 'IMGZ_IC_URL', plugin_dir_url( __FILE__ ) );
-define( 'IMGZ_IC_API_BASE', 'https://imgz.io' );
 define( 'IMGZ_IC_OPTION', 'imgz_ic_settings' );
-define( 'IMGZ_IC_CACHE_KEY', 'imgz_ic_account_cache' );
-define( 'IMGZ_IC_ERR_CACHE_KEY', 'imgz_ic_account_err' );
 define( 'IMGZ_IC_STATS_CACHE_KEY', 'imgz_ic_stats_cache' );
-define( 'IMGZ_IC_SYNC_LOCK_KEY', 'imgz_ic_sync_lock' );
-define( 'IMGZ_IC_SYNC_SIG_KEY', 'imgz_ic_last_sync_sig' );
 define( 'IMGZ_IC_META_STATUS', '_imgz_ic_status' );
 define( 'IMGZ_IC_META_DATA', '_imgz_ic_data' );
 define( 'IMGZ_IC_META_SAVED', '_imgz_ic_saved' );
@@ -40,8 +35,6 @@ define( 'IMGZ_IC_MAX_PIXELS', 40000000 ); // 40 MP safety cap.
 define( 'IMGZ_IC_MAX_FILE_BYTES', 26214400 ); // 25 MB safety cap.
 define( 'IMGZ_IC_MAX_RETRIES', 3 );
 define( 'IMGZ_IC_LOCK_TTL', 120 );
-define( 'IMGZ_IC_SYNC_INTERVAL', 300 ); // 5 minutes.
-define( 'IMGZ_IC_HTTP_MAX_BYTES', 65536 ); // 64 KB response cap.
 
 final class ImgZ_Image_Compress {
 
@@ -68,9 +61,6 @@ final class ImgZ_Image_Compress {
 			add_action( 'wp_ajax_imgz_ic_next_ids', array( __CLASS__, 'ajax_next_ids' ) );
 			add_action( 'wp_ajax_imgz_ic_stats', array( __CLASS__, 'ajax_stats' ) );
 			add_action( 'wp_ajax_imgz_ic_save', array( __CLASS__, 'ajax_save_settings' ) );
-			add_action( 'wp_ajax_imgz_ic_connect', array( __CLASS__, 'ajax_connect' ) );
-			add_action( 'wp_ajax_imgz_ic_disconnect', array( __CLASS__, 'ajax_disconnect' ) );
-			add_action( 'wp_ajax_imgz_ic_refresh_account', array( __CLASS__, 'ajax_refresh_account' ) );
 		}
 	}
 
@@ -81,26 +71,12 @@ final class ImgZ_Image_Compress {
 			'strip_exif'         => 1,
 			'keep_icc'           => 1,
 			'backup_originals'   => 0,
-			'sync_consent'       => 0,
-			'api_key'            => '',
-			'connected_user'     => '',
-			'connected_plan'     => '',
 		);
 	}
 
 	public static function get_settings() {
 		$saved = get_option( IMGZ_IC_OPTION, array() );
-		$s     = wp_parse_args( is_array( $saved ) ? $saved : array(), self::defaults() );
-		// Backwards compatibility: existing pre-1.1.4 installs that already saved an API key retain sync unless disconnected.
-		if ( is_array( $saved ) && ! array_key_exists( 'sync_consent', $saved ) && '' !== trim( (string) $s['api_key'] ) ) {
-			$s['sync_consent'] = 1;
-		}
-		return $s;
-	}
-
-	public static function is_connected() {
-		$s = self::get_settings();
-		return '' !== trim( (string) $s['api_key'] ) && ! empty( $s['sync_consent'] );
+		return wp_parse_args( is_array( $saved ) ? $saved : array(), self::defaults() );
 	}
 
 	public static function preset_profile( $preset = '' ) {
@@ -133,7 +109,7 @@ final class ImgZ_Image_Compress {
 		array_unshift(
 			$links,
 			'<a href="' . esc_url( admin_url( 'admin.php?page=' . IMGZ_IC_PAGE_SLUG ) ) . '">' . esc_html__( 'Overview & Bulk', 'imgz-image-compress' ) . '</a>',
-			'<a href="' . esc_url( admin_url( 'admin.php?page=' . IMGZ_IC_SETTINGS_SLUG ) ) . '">' . esc_html__( 'Settings & Account', 'imgz-image-compress' ) . '</a>'
+			'<a href="' . esc_url( admin_url( 'admin.php?page=' . IMGZ_IC_SETTINGS_SLUG ) ) . '">' . esc_html__( 'Settings', 'imgz-image-compress' ) . '</a>'
 		);
 		return $links;
 	}
@@ -145,7 +121,11 @@ final class ImgZ_Image_Compress {
 	}
 
 	public static function render_menu_icon_css() {
-		echo '<style>#adminmenu .toplevel_page_' . esc_attr( IMGZ_IC_PAGE_SLUG ) . ' .wp-menu-image img{width:20px;height:20px;padding:7px 0 0;opacity:1;border-radius:0;object-fit:contain;}</style>' . "\n";
+		$sel = '#adminmenu .toplevel_page_' . esc_attr( IMGZ_IC_PAGE_SLUG );
+		echo '<style>'
+			. $sel . ' .wp-menu-image img{width:20px;height:20px;padding:7px 0 0;opacity:1;border-radius:4px;object-fit:contain;box-sizing:content-box;}'
+			. $sel . '.current .wp-menu-image img,' . $sel . '.wp-has-current-submenu .wp-menu-image img{background:rgba(255,255,255,.94);padding:2px;margin-top:6px;width:18px;height:18px;border-radius:5px;box-shadow:0 1px 2px rgba(15,23,42,.22);}'
+			. '</style>' . "\n";
 	}
 
 	public static function register_menus() {
@@ -170,187 +150,12 @@ final class ImgZ_Image_Compress {
 		);
 		add_submenu_page(
 			IMGZ_IC_PAGE_SLUG,
-			__( 'Settings & Account', 'imgz-image-compress' ),
-			__( 'Settings & Account', 'imgz-image-compress' ),
+			__( 'Settings', 'imgz-image-compress' ),
+			__( 'Settings', 'imgz-image-compress' ),
 			'manage_options',
 			IMGZ_IC_SETTINGS_SLUG,
 			array( __CLASS__, 'render_settings_page' )
 		);
-	}
-
-	/**
-	 * Strictly allow HTTPS calls only to imgz.io with bounded timeouts, no redirects, and size caps.
-	 *
-	 * @param string $url Target URL.
-	 * @return bool
-	 */
-	private static function is_allowed_api_url( $url ) {
-		$p = wp_parse_url( $url );
-		if ( ! is_array( $p ) ) {
-			return false;
-		}
-		return 'https' === strtolower( (string) ( $p['scheme'] ?? '' ) )
-			&& 'imgz.io' === strtolower( (string) ( $p['host'] ?? '' ) );
-	}
-
-	/**
-	 * Fetch live account quota & API credit balance from https://imgz.io/api/v2/me.
-	 * Includes negative backoff caching so ImgZ.io downtime never stalls WP Admin or local compression.
-	 *
-	 * @param bool   $force_refresh Bypass 5-minute transient cache.
-	 * @param string $override_key  Optional key to test before saving.
-	 * @return array<string,mixed>
-	 */
-	public static function fetch_account( $force_refresh = false, $override_key = '' ) {
-		$s   = self::get_settings();
-		$key = '' !== $override_key ? trim( $override_key ) : trim( (string) $s['api_key'] );
-		if ( '' === $key || ( '' === $override_key && empty( $s['sync_consent'] ) ) ) {
-			return array( 'connected' => false, 'ok' => false );
-		}
-		if ( ! preg_match( '/^[A-Za-z0-9._-]{16,180}$/', $key ) ) {
-			return array( 'connected' => false, 'ok' => false, 'error' => __( 'Invalid API key format.', 'imgz-image-compress' ) );
-		}
-		if ( ! $force_refresh && '' === $override_key ) {
-			$cached = get_transient( IMGZ_IC_CACHE_KEY );
-			if ( is_array( $cached ) ) {
-				return $cached;
-			}
-			$err_cached = get_transient( IMGZ_IC_ERR_CACHE_KEY );
-			if ( is_array( $err_cached ) ) {
-				return $err_cached;
-			}
-		}
-
-		$url = IMGZ_IC_API_BASE . '/api/v2/me';
-		if ( ! self::is_allowed_api_url( $url ) ) {
-			return array( 'connected' => ( '' === $override_key ), 'ok' => false, 'error' => __( 'Blocked invalid API endpoint.', 'imgz-image-compress' ) );
-		}
-
-		$resp = wp_remote_get(
-			$url,
-			array(
-				'timeout'             => 6,
-				'redirection'         => 0,
-				'sslverify'           => true,
-				'limit_response_size' => IMGZ_IC_HTTP_MAX_BYTES,
-				'headers'             => array(
-					'Accept'        => 'application/json',
-					'X-API-Key'     => $key,
-					'X-ImgZ-Client' => 'wp-image-compress',
-					'X-ImgZ-Site'   => home_url(),
-				),
-			)
-		);
-
-		if ( is_wp_error( $resp ) ) {
-			$err = array(
-				'connected' => ( '' === $override_key ),
-				'ok'        => false,
-				'error'     => __( 'Could not reach ImgZ.io. Local compression continues normally.', 'imgz-image-compress' ),
-			);
-			if ( '' === $override_key ) {
-				set_transient( IMGZ_IC_ERR_CACHE_KEY, $err, 120 );
-			}
-			return $err;
-		}
-		$code = (int) wp_remote_retrieve_response_code( $resp );
-		$raw  = (string) wp_remote_retrieve_body( $resp );
-		$body = json_decode( $raw, true );
-		if ( 200 !== $code || ! is_array( $body ) || empty( $body['ok'] ) ) {
-			$msg = ( 401 === $code || 403 === $code )
-				? __( 'Invalid or revoked API key.', 'imgz-image-compress' )
-				: ( 429 === $code ? __( 'ImgZ API rate limit reached. Please retry shortly.', 'imgz-image-compress' ) : __( 'Account verification failed.', 'imgz-image-compress' ) );
-			$err = array( 'connected' => ( '' === $override_key ), 'ok' => false, 'error' => $msg );
-			if ( '' === $override_key ) {
-				set_transient( IMGZ_IC_ERR_CACHE_KEY, $err, 120 );
-			}
-			return $err;
-		}
-
-		$u   = is_array( $body['user'] ?? null ) ? $body['user'] : array();
-		$q   = is_array( $body['quota'] ?? null ) ? $body['quota'] : array();
-		$lim = max( 1, (int) ( $q['api_monthly_limit'] ?? 200 ) );
-		$rem = max( 0, (int) ( $q['api_remaining'] ?? $lim ) );
-		$ext = max( 0, (int) ( $q['api_credits_balance'] ?? 0 ) );
-		$pl  = strtolower( (string) ( $u['plan'] ?? 'free' ) );
-
-		$out = array(
-			'connected'   => true,
-			'ok'          => true,
-			'username'    => sanitize_text_field( (string) ( $u['username'] ?? '' ) ),
-			'email'       => sanitize_text_field( (string) ( $u['email'] ?? '' ) ),
-			'plan'        => 'pro' === $pl ? 'Pro' : 'Free',
-			'is_pro'      => 'pro' === $pl,
-			'limit'       => $lim,
-			'used'        => max( 0, (int) ( $q['api_used'] ?? 0 ) ),
-			'monthly_rem' => $rem,
-			'extra'       => $ext,
-			'left'        => $rem + $ext,
-		);
-		if ( '' === $override_key ) {
-			delete_transient( IMGZ_IC_ERR_CACHE_KEY );
-			set_transient( IMGZ_IC_CACHE_KEY, $out, 300 );
-		}
-		return $out;
-	}
-
-	/**
-	 * Push local compression totals to ImgZ Studio (/api/v2/wp-sites/stats).
-	 * Throttled to 1x per 5 minutes and skips unchanged payloads (zero unnecessary API traffic).
-	 *
-	 * @param bool $force Bypass 5-minute throttle (still respects explicit consent).
-	 */
-	public static function maybe_sync_stats( $force = false ) {
-		if ( ! self::is_connected() ) {
-			return;
-		}
-		if ( ! $force && false !== get_transient( IMGZ_IC_SYNC_LOCK_KEY ) ) {
-			return;
-		}
-		$st  = self::get_stats();
-		$sig = hash( 'sha256', IMGZ_IC_VERSION . '|' . (int) $st['done'] . '|' . (int) $st['saved_bytes'] );
-		if ( ! $force && get_option( IMGZ_IC_SYNC_SIG_KEY, '' ) === $sig ) {
-			set_transient( IMGZ_IC_SYNC_LOCK_KEY, 1, IMGZ_IC_SYNC_INTERVAL );
-			return;
-		}
-
-		$url = IMGZ_IC_API_BASE . '/api/v2/wp-sites/stats';
-		if ( ! self::is_allowed_api_url( $url ) ) {
-			return;
-		}
-		$key = trim( (string) self::get_settings()['api_key'] );
-		if ( ! preg_match( '/^[A-Za-z0-9._-]{16,180}$/', $key ) ) {
-			return;
-		}
-
-		set_transient( IMGZ_IC_SYNC_LOCK_KEY, 1, IMGZ_IC_SYNC_INTERVAL );
-		$resp = wp_remote_post(
-			$url,
-			array(
-				'timeout'             => 5,
-				'redirection'         => 0,
-				'sslverify'           => true,
-				'blocking'            => $force,
-				'limit_response_size' => IMGZ_IC_HTTP_MAX_BYTES,
-				'headers'             => array(
-					'Content-Type'  => 'application/json',
-					'X-API-Key'     => $key,
-					'X-ImgZ-Client' => 'wp-image-compress',
-					'X-ImgZ-Site'   => home_url(),
-				),
-				'body'                => wp_json_encode(
-					array(
-						'site_url'               => home_url(),
-						'plugin_version'         => IMGZ_IC_VERSION,
-						'compressed_count'       => max( 0, (int) $st['done'] ),
-						'compressed_saved_bytes' => max( 0, (int) $st['saved_bytes'] ),
-					)
-				),
-			)
-		);
-		if ( ! $force || ( ! is_wp_error( $resp ) && 200 === (int) wp_remote_retrieve_response_code( $resp ) ) ) {
-			update_option( IMGZ_IC_SYNC_SIG_KEY, $sig, false );
-		}
 	}
 
 	/**
@@ -615,7 +420,6 @@ final class ImgZ_Image_Compress {
 		$attachment_id = absint( $attachment_id );
 		wp_clear_scheduled_hook( IMGZ_IC_CRON_HOOK, array( $attachment_id ) );
 		self::release_lock( $attachment_id );
-		// Clean up backup copies for this attachment when permanently deleted.
 		$files = self::get_size_files( $attachment_id );
 		foreach ( $files as $fpath ) {
 			$bp = self::backup_path_for( $fpath );
@@ -901,7 +705,6 @@ final class ImgZ_Image_Compress {
 			update_post_meta( $attachment_id, IMGZ_IC_META_SAVED, $saved );
 			update_post_meta( $attachment_id, IMGZ_IC_META_DATA, wp_json_encode( $data ) );
 			self::invalidate_stats_cache();
-			self::maybe_sync_stats();
 
 			if ( 'failed' === $status ) {
 				return array( 'ok' => false, 'status' => 'failed', 'error' => $last_err ?: __( 'Compression failed.', 'imgz-image-compress' ), 'data' => $data );
@@ -941,7 +744,6 @@ final class ImgZ_Image_Compress {
 			delete_post_meta( $attachment_id, IMGZ_IC_META_SAVED );
 			delete_post_meta( $attachment_id, IMGZ_IC_META_RETRIES );
 			self::invalidate_stats_cache();
-			self::maybe_sync_stats();
 			return array( 'ok' => true, 'restored' => $restored, 'count' => count( $files ) );
 		} finally {
 			self::release_lock( $attachment_id );
@@ -1088,7 +890,6 @@ final class ImgZ_Image_Compress {
 	public static function render_dashboard_widget() {
 		$st       = self::get_stats();
 		$is_admin = current_user_can( 'manage_options' );
-		$acc      = $is_admin ? self::fetch_account() : array( 'ok' => false );
 		$all_done = ( 0 === $st['pending'] );
 		?>
 		<div class="imgz-ic-w">
@@ -1111,18 +912,10 @@ final class ImgZ_Image_Compress {
 				<div style="display:flex;gap:12px;">
 					<a href="<?php echo esc_url( admin_url( 'admin.php?page=' . IMGZ_IC_PAGE_SLUG ) ); ?>"><strong><?php esc_html_e( 'Overview & Bulk', 'imgz-image-compress' ); ?></strong></a>
 					<?php if ( $is_admin ) : ?>
-						<a href="<?php echo esc_url( admin_url( 'admin.php?page=' . IMGZ_IC_SETTINGS_SLUG ) ); ?>"><?php esc_html_e( 'Settings & Account', 'imgz-image-compress' ); ?></a>
+						<a href="<?php echo esc_url( admin_url( 'admin.php?page=' . IMGZ_IC_SETTINGS_SLUG ) ); ?>"><?php esc_html_e( 'Settings', 'imgz-image-compress' ); ?></a>
 					<?php endif; ?>
 				</div>
-				<span style="color:#64748b;font-weight:600;">
-					<?php
-					if ( ! empty( $acc['ok'] ) ) {
-						echo esc_html( sprintf( __( '%1$s of %2$s credits left', 'imgz-image-compress' ), number_format_i18n( (int) $acc['left'] ), number_format_i18n( (int) $acc['limit'] ) ) );
-					} else {
-						esc_html_e( 'Local Unlimited', 'imgz-image-compress' );
-					}
-					?>
-				</span>
+				<span style="color:#047857;font-weight:600;"><?php esc_html_e( '100% Local · Unlimited', 'imgz-image-compress' ); ?></span>
 			</div>
 		</div>
 		<?php
@@ -1227,61 +1020,14 @@ final class ImgZ_Image_Compress {
 	}
 
 	/**
-	 * Shared Account & Quota Sidebar Card. Account metadata restricted to Administrators.
+	 * Clean, offline sidebar cards: Statistics + optional ImgZ Cloud Media info link.
 	 */
-	private static function render_sidebar_cards( $st, $acc ) {
-		$is_admin = current_user_can( 'manage_options' );
-		$c_pct    = ! empty( $acc['ok'] ) ? min( 100, (int) round( ( (int) $acc['left'] / max( 1, (int) $acc['limit'] ) ) * 100 ) ) : 100;
+	private static function render_sidebar_cards( $st ) {
 		?>
 		<aside>
-			<?php if ( $is_admin ) : ?>
-				<div class="imgz-ic-card">
-					<div class="imgz-ic-row" style="margin-bottom:8px;">
-						<h3 style="margin:0;"><?php esc_html_e( 'ImgZ Account', 'imgz-image-compress' ); ?></h3>
-						<?php if ( ! empty( $acc['ok'] ) ) : ?>
-							<button type="button" class="button button-small" id="imgzIcRefreshAcc"><?php esc_html_e( 'Refresh', 'imgz-image-compress' ); ?></button>
-						<?php endif; ?>
-					</div>
-					<?php if ( ! empty( $acc['ok'] ) ) : ?>
-						<div class="imgz-ic-kv"><span><?php esc_html_e( 'Account', 'imgz-image-compress' ); ?></span><strong><?php echo esc_html( $acc['email'] ?: ( '@' . $acc['username'] ) ); ?></strong></div>
-						<div class="imgz-ic-kv"><span><?php esc_html_e( 'Plan', 'imgz-image-compress' ); ?></span><strong><?php echo esc_html( $acc['plan'] ); ?></strong></div>
-						<div style="margin:10px 0 4px;display:flex;align-items:baseline;gap:6px;">
-							<strong style="font-size:28px;font-weight:800;color:#0f172a;"><?php echo esc_html( number_format_i18n( (int) $acc['left'] ) ); ?></strong>
-							<span style="font-size:12.5px;color:#64748b;"><?php esc_html_e( 'cloud credits left', 'imgz-image-compress' ); ?></span>
-						</div>
-						<div class="imgz-ic-track"><div class="imgz-ic-fill" style="width:<?php echo esc_attr( (string) $c_pct ); ?>%;"></div></div>
-						<div style="font-size:12px;color:#475569;margin-bottom:10px;">
-							<i class="imgz-ic-dot"></i>
-							<?php echo esc_html( number_format_i18n( (int) $acc['monthly_rem'] ) . ' monthly' . ( (int) $acc['extra'] > 0 ? ( ' + ' . number_format_i18n( (int) $acc['extra'] ) . ' extra' ) : '' ) ); ?>
-						</div>
-						<a href="https://imgz.io/en/studio/api" target="_blank" rel="noopener noreferrer" style="font-weight:700;text-decoration:none;font-size:13px;"><?php esc_html_e( 'ImgZ Studio Dashboard ↗', 'imgz-image-compress' ); ?></a>
-					<?php else : ?>
-						<div style="margin:6px 0 10px;">
-							<strong style="font-size:26px;font-weight:800;color:#0f172a;">∞</strong>
-							<span style="font-size:13px;color:#64748b;margin-left:4px;"><?php esc_html_e( 'local compressions (Free)', 'imgz-image-compress' ); ?></span>
-						</div>
-						<p style="font-size:12.5px;color:#475569;margin:0 0 10px;"><?php esc_html_e( 'Optionally connect your ImgZ.io account to track cloud quota, extra credits & sync stats to Studio.', 'imgz-image-compress' ); ?></p>
-						<a href="<?php echo esc_url( admin_url( 'admin.php?page=' . IMGZ_IC_SETTINGS_SLUG ) ); ?>" class="button button-primary button-small"><?php esc_html_e( 'Connect ImgZ Account →', 'imgz-image-compress' ); ?></a>
-					<?php endif; ?>
-				</div>
-
-				<div class="imgz-ic-card">
-					<h3><?php esc_html_e( 'Get more credits', 'imgz-image-compress' ); ?></h3>
-					<div style="margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid #f1f5f9;">
-						<strong style="display:block;font-size:13.5px;"><?php esc_html_e( 'Credit bundle', 'imgz-image-compress' ); ?></strong>
-						<p style="font-size:12.5px;color:#64748b;margin:2px 0 5px;"><?php esc_html_e( 'Pay-as-you-go packs from $9 / 10,000 uploads. Never expire.', 'imgz-image-compress' ); ?></p>
-						<a href="https://imgz.io/en/studio/api" target="_blank" rel="noopener noreferrer" style="font-weight:700;text-decoration:none;font-size:12.5px;"><?php esc_html_e( 'Buy a credit bundle ↗', 'imgz-image-compress' ); ?></a>
-					</div>
-					<div>
-						<strong style="display:block;font-size:13.5px;"><?php esc_html_e( 'ImgZ Pro ($39/yr)', 'imgz-image-compress' ); ?></strong>
-						<p style="font-size:12.5px;color:#64748b;margin:2px 0 5px;"><?php esc_html_e( '10,000 uploads/mo · 5 WP sites · 50 GB Cloud CDN · Custom Domains.', 'imgz-image-compress' ); ?></p>
-						<a href="https://imgz.io/en/pro" target="_blank" rel="noopener noreferrer" style="font-weight:700;text-decoration:none;font-size:12.5px;"><?php esc_html_e( 'Upgrade to Pro ↗', 'imgz-image-compress' ); ?></a>
-					</div>
-				</div>
-			<?php endif; ?>
-
 			<div class="imgz-ic-card">
 				<h3><?php esc_html_e( 'Statistics', 'imgz-image-compress' ); ?></h3>
+				<div class="imgz-ic-kv"><span><?php esc_html_e( 'Mode', 'imgz-image-compress' ); ?></span><strong style="color:#047857;"><?php esc_html_e( '100% Local', 'imgz-image-compress' ); ?></strong></div>
 				<div class="imgz-ic-kv"><span><?php esc_html_e( 'Encoder', 'imgz-image-compress' ); ?></span><strong><?php echo esc_html( self::encoder_label() ); ?></strong></div>
 				<div class="imgz-ic-kv"><span><?php esc_html_e( 'Images in library', 'imgz-image-compress' ); ?></span><strong id="imgzIcStatTot"><?php echo esc_html( number_format_i18n( $st['total'] ) ); ?></strong></div>
 				<div class="imgz-ic-kv"><span><?php esc_html_e( 'Processed', 'imgz-image-compress' ); ?></span><strong id="imgzIcStatDone"><?php echo esc_html( number_format_i18n( $st['done'] ) ); ?></strong></div>
@@ -1289,6 +1035,17 @@ final class ImgZ_Image_Compress {
 				<?php if ( ! empty( $st['failed'] ) ) : ?>
 					<div class="imgz-ic-kv"><span><?php esc_html_e( 'Failed', 'imgz-image-compress' ); ?></span><strong style="color:#dc2626;"><?php echo esc_html( number_format_i18n( (int) $st['failed'] ) ); ?></strong></div>
 				<?php endif; ?>
+			</div>
+
+			<div class="imgz-ic-card" style="background:linear-gradient(180deg,#f8fbff 0%,#fff 100%);">
+				<span class="imgz-ic-pill is-pending" style="margin-bottom:8px;"><?php esc_html_e( 'Optional Upgrade', 'imgz-image-compress' ); ?></span>
+				<h3 style="margin-bottom:6px;"><?php esc_html_e( 'Need Cloud CDN & Auto WebP/AVIF?', 'imgz-image-compress' ); ?></h3>
+				<p style="font-size:12.5px;color:#475569;line-height:1.55;margin:0 0 12px;">
+					<?php esc_html_e( 'This standalone plugin never sends data outside your server. If you want global CDN offload, custom domains, and dynamic WebP/AVIF delivery, check out ImgZ Cloud Media.', 'imgz-image-compress' ); ?>
+				</p>
+				<a href="https://imgz.io/en/wordpress" target="_blank" rel="noopener noreferrer" class="button" style="width:100%;text-align:center;">
+					<?php esc_html_e( 'Explore ImgZ Cloud Media ↗', 'imgz-image-compress' ); ?>
+				</a>
 			</div>
 		</aside>
 		<?php
@@ -1301,7 +1058,7 @@ final class ImgZ_Image_Compress {
 			<div style="display:flex;gap:8px;">
 				<a href="<?php echo esc_url( admin_url( 'admin.php?page=' . IMGZ_IC_PAGE_SLUG ) ); ?>" class="button <?php echo 'bulk' === $active ? 'button-primary' : ''; ?>"><?php esc_html_e( 'Overview & Bulk', 'imgz-image-compress' ); ?></a>
 				<?php if ( current_user_can( 'manage_options' ) ) : ?>
-					<a href="<?php echo esc_url( admin_url( 'admin.php?page=' . IMGZ_IC_SETTINGS_SLUG ) ); ?>" class="button <?php echo 'settings' === $active ? 'button-primary' : ''; ?>"><?php esc_html_e( 'Settings & Account', 'imgz-image-compress' ); ?></a>
+					<a href="<?php echo esc_url( admin_url( 'admin.php?page=' . IMGZ_IC_SETTINGS_SLUG ) ); ?>" class="button <?php echo 'settings' === $active ? 'button-primary' : ''; ?>"><?php esc_html_e( 'Settings', 'imgz-image-compress' ); ?></a>
 				<?php endif; ?>
 			</div>
 		</div>
@@ -1313,13 +1070,12 @@ final class ImgZ_Image_Compress {
 			wp_die( esc_html__( 'Permission denied.', 'imgz-image-compress' ) );
 		}
 		$st       = self::get_stats();
-		$acc      = current_user_can( 'manage_options' ) ? self::fetch_account() : array( 'ok' => false );
 		$prof     = self::preset_profile();
 		$all_done = ( 0 === $st['pending'] );
 		?>
 		<div class="wrap imgz-ic-wrap">
 			<?php self::render_header( 'bulk' ); ?>
-			<p class="imgz-ic-lead"><?php echo esc_html( sprintf( __( 'Visually optimized local compression for JPEG, PNG & WebP (%s). Runs directly on your server.', 'imgz-image-compress' ), $prof['label'] ) ); ?></p>
+			<p class="imgz-ic-lead"><?php echo esc_html( sprintf( __( 'Visually optimized local compression for JPEG, PNG & WebP — %s. Runs 100%% on your server.', 'imgz-image-compress' ), $prof['label'] ) ); ?></p>
 
 			<div class="imgz-ic-grid">
 				<div>
@@ -1371,7 +1127,7 @@ final class ImgZ_Image_Compress {
 					</div>
 				</div>
 
-				<?php self::render_sidebar_cards( $st, $acc ); ?>
+				<?php self::render_sidebar_cards( $st ); ?>
 			</div>
 		</div>
 		<?php
@@ -1381,57 +1137,22 @@ final class ImgZ_Image_Compress {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'Permission denied.', 'imgz-image-compress' ) );
 		}
-		$st  = self::get_stats();
-		$s   = self::get_settings();
-		$acc = self::fetch_account();
+		$st = self::get_stats();
+		$s  = self::get_settings();
 		?>
 		<div class="wrap imgz-ic-wrap">
 			<?php self::render_header( 'settings' ); ?>
-			<p class="imgz-ic-lead"><?php esc_html_e( 'Configure automatic compression rules, quality presets, backup options, and optionally connect your ImgZ.io account.', 'imgz-image-compress' ); ?></p>
+			<p class="imgz-ic-lead"><?php esc_html_e( 'Configure automatic compression rules, quality presets, and optional original backups. Zero external network requests.', 'imgz-image-compress' ); ?></p>
 
 			<div class="imgz-ic-grid">
 				<div>
 					<div class="imgz-ic-card">
-						<h3><?php esc_html_e( 'ImgZ.io Account Connection (Optional)', 'imgz-image-compress' ); ?></h3>
-						<?php if ( self::is_connected() ) : ?>
-							<div style="padding:12px 14px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-								<div>
-									<strong style="color:#15803d;">✓ <?php esc_html_e( 'Connected', 'imgz-image-compress' ); ?></strong>
-									<div style="font-size:12.5px;color:#334155;">
-										<?php echo esc_html( ( $acc['email'] ?? $s['connected_user'] ?? '' ) . ( ! empty( $acc['plan'] ) ? ( ' · ' . $acc['plan'] ) : '' ) ); ?>
-									</div>
-								</div>
-								<div style="display:flex;gap:6px;">
-									<button type="button" class="button" id="imgzIcRefreshAcc"><?php esc_html_e( 'Refresh & Sync Stats', 'imgz-image-compress' ); ?></button>
-									<button type="button" class="button" id="imgzIcDisconnect" style="color:#dc2626;"><?php esc_html_e( 'Disconnect', 'imgz-image-compress' ); ?></button>
-								</div>
-							</div>
-						<?php else : ?>
-							<p style="font-size:13px;color:#475569;margin:0 0 10px;">
-								<?php esc_html_e( 'Paste your ImgZ API key to view live monthly quota, non-expiring credits, and sync summary totals to Studio. Local compression works forever without connecting.', 'imgz-image-compress' ); ?>
-								<a href="https://imgz.io/en/studio/api" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Get API Key →', 'imgz-image-compress' ); ?></a>
-							</p>
-							<form id="imgzIcConnectForm" style="display:flex;flex-direction:column;gap:8px;">
-								<div style="display:flex;gap:8px;flex-wrap:wrap;">
-									<input type="password" id="imgzIcApiKey" placeholder="imgz_..." style="flex:1;min-width:240px;" autocomplete="off" />
-									<button type="submit" class="button button-primary" id="imgzIcConnectBtn"><?php esc_html_e( 'Connect Account', 'imgz-image-compress' ); ?></button>
-								</div>
-								<label style="font-size:12.5px;color:#475569;display:flex;gap:6px;align-items:flex-start;">
-									<input type="checkbox" id="imgzIcConsent" value="1" style="margin-top:2px;" />
-									<span><?php esc_html_e( 'I consent to send this site URL, plugin version, processed image count, and total bytes saved to https://imgz.io. No images are ever uploaded.', 'imgz-image-compress' ); ?></span>
-								</label>
-							</form>
-							<div id="imgzIcConnectMsg" style="margin-top:8px;font-size:12.5px;font-weight:600;"></div>
-						<?php endif; ?>
-					</div>
-
-					<div class="imgz-ic-card">
 						<h3><?php esc_html_e( 'Automatic compression', 'imgz-image-compress' ); ?></h3>
 						<form id="imgzIcForm">
-							<div style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px;">
+							<div style="display:flex;flex-direction:column;gap:12px;margin-bottom:16px;">
 								<label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;">
 									<input type="radio" name="auto_compress_mode" value="background" <?php checked( 'background', $s['auto_compress_mode'] ); ?> style="margin-top:3px;" />
-									<span><strong><?php esc_html_e( 'Compress new images in the background (Recommended)', 'imgz-image-compress' ); ?></strong><br><small style="color:#64748b;"><?php esc_html_e( 'Fastest uploads — queues compression via WP-Cron with locking & retries.', 'imgz-image-compress' ); ?></small></span>
+									<span><strong><?php esc_html_e( 'Compress new images in the background (Recommended)', 'imgz-image-compress' ); ?></strong><br><small style="color:#64748b;"><?php esc_html_e( 'Fastest uploads — queues compression via WP-Cron with locking & exponential backoff retries.', 'imgz-image-compress' ); ?></small></span>
 								</label>
 								<label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;">
 									<input type="radio" name="auto_compress_mode" value="upload" <?php checked( 'upload', $s['auto_compress_mode'] ); ?> style="margin-top:3px;" />
@@ -1442,7 +1163,7 @@ final class ImgZ_Image_Compress {
 									<span><strong><?php esc_html_e( 'Do not compress new images automatically', 'imgz-image-compress' ); ?></strong><br><small style="color:#64748b;"><?php esc_html_e( 'Manually select images in Media Library or Bulk Optimizer.', 'imgz-image-compress' ); ?></small></span>
 								</label>
 							</div>
-							<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;padding-top:12px;border-top:1px solid #f1f5f9;">
+							<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;padding-top:14px;border-top:1px solid #f1f5f9;">
 								<div>
 									<label style="display:block;font-weight:700;font-size:12.5px;margin-bottom:4px;"><?php esc_html_e( 'Quality preset', 'imgz-image-compress' ); ?></label>
 									<select name="compression_preset" style="width:100%;">
@@ -1451,80 +1172,33 @@ final class ImgZ_Image_Compress {
 										<option value="aggressive" <?php selected( 'aggressive', $s['compression_preset'] ); ?>><?php esc_html_e( 'Compact (Q=78 · Smallest)', 'imgz-image-compress' ); ?></option>
 									</select>
 								</div>
-								<div style="display:flex;flex-direction:column;justify-content:center;gap:6px;font-size:12.5px;">
+								<div style="display:flex;flex-direction:column;justify-content:center;gap:7px;font-size:12.5px;">
 									<label><input type="checkbox" name="keep_icc" value="1" <?php checked( 1, (int) $s['keep_icc'] ); ?> /> <?php esc_html_e( 'Preserve ICC color profile', 'imgz-image-compress' ); ?></label>
 									<label><input type="checkbox" name="strip_exif" value="1" <?php checked( 1, (int) $s['strip_exif'] ); ?> /> <?php esc_html_e( 'Strip EXIF & GPS bloat', 'imgz-image-compress' ); ?></label>
 									<label><input type="checkbox" name="backup_originals" value="1" <?php checked( 1, (int) $s['backup_originals'] ); ?> /> <?php esc_html_e( 'Backup originals before replacing (allows Restore)', 'imgz-image-compress' ); ?></label>
 								</div>
 							</div>
-							<div style="margin-top:14px;display:flex;align-items:center;gap:10px;">
+							<div style="margin-top:16px;display:flex;align-items:center;gap:10px;">
 								<button type="submit" class="button button-primary" id="imgzIcSave"><?php esc_html_e( 'Save Settings', 'imgz-image-compress' ); ?></button>
 								<span id="imgzIcSaveMsg" style="font-size:12.5px;color:#059669;font-weight:700;"></span>
 							</div>
 						</form>
 					</div>
+
+					<div class="imgz-ic-card" style="background:#f8fafc;">
+						<h3><?php esc_html_e( 'Safety & Privacy Guarantees', 'imgz-image-compress' ); ?></h3>
+						<ul style="margin:0;padding-left:18px;font-size:13px;color:#475569;line-height:1.65;">
+							<li><?php esc_html_e( '100% local processing — images, filenames, and site data never leave your server.', 'imgz-image-compress' ); ?></li>
+							<li><?php esc_html_e( 'Strict >= 3% size guard and binary integrity check before every atomic file replace.', 'imgz-image-compress' ); ?></li>
+							<li><?php esc_html_e( 'Automatically skips animated WebP/APNG files and oversized images (40 MP / 25 MB cap).', 'imgz-image-compress' ); ?></li>
+						</ul>
+					</div>
 				</div>
 
-				<?php self::render_sidebar_cards( $st, $acc ); ?>
+				<?php self::render_sidebar_cards( $st ); ?>
 			</div>
 		</div>
 		<?php
-	}
-
-	public static function ajax_connect() {
-		check_ajax_referer( IMGZ_IC_NONCE, 'nonce' );
-		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'imgz-image-compress' ) ), 403 );
-		}
-		if ( empty( $_POST['consent'] ) ) {
-			wp_send_json_error( array( 'message' => __( 'Please check the consent box before connecting your account.', 'imgz-image-compress' ) ), 400 );
-		}
-		$key = trim( sanitize_text_field( wp_unslash( (string) ( $_POST['api_key'] ?? '' ) ) ) );
-		if ( ! preg_match( '/^[A-Za-z0-9._-]{16,180}$/', $key ) ) {
-			wp_send_json_error( array( 'message' => __( 'Please enter a valid ImgZ API key.', 'imgz-image-compress' ) ), 400 );
-		}
-		$check = self::fetch_account( true, $key );
-		if ( empty( $check['ok'] ) ) {
-			wp_send_json_error( array( 'message' => (string) ( $check['error'] ?? __( 'Invalid API key.', 'imgz-image-compress' ) ) ) );
-		}
-		$s                   = self::get_settings();
-		$s['api_key']        = $key;
-		$s['sync_consent']   = 1;
-		$s['connected_user'] = sanitize_text_field( (string) ( $check['email'] ?: $check['username'] ) );
-		$s['connected_plan'] = sanitize_text_field( (string) $check['plan'] );
-		update_option( IMGZ_IC_OPTION, $s, false );
-		delete_transient( IMGZ_IC_ERR_CACHE_KEY );
-		set_transient( IMGZ_IC_CACHE_KEY, $check, 300 );
-		self::maybe_sync_stats( true );
-		wp_send_json_success( $check );
-	}
-
-	public static function ajax_disconnect() {
-		check_ajax_referer( IMGZ_IC_NONCE, 'nonce' );
-		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_send_json_error( array(), 403 );
-		}
-		$s                   = self::get_settings();
-		$s['api_key']        = '';
-		$s['sync_consent']   = 0;
-		$s['connected_user'] = '';
-		$s['connected_plan'] = '';
-		update_option( IMGZ_IC_OPTION, $s, false );
-		delete_transient( IMGZ_IC_CACHE_KEY );
-		delete_transient( IMGZ_IC_ERR_CACHE_KEY );
-		delete_transient( IMGZ_IC_SYNC_LOCK_KEY );
-		delete_option( IMGZ_IC_SYNC_SIG_KEY );
-		wp_send_json_success();
-	}
-
-	public static function ajax_refresh_account() {
-		check_ajax_referer( IMGZ_IC_NONCE, 'nonce' );
-		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_send_json_error( array(), 403 );
-		}
-		self::maybe_sync_stats( true );
-		$acc = self::fetch_account( true );
-		wp_send_json_success( $acc );
 	}
 
 	public static function ajax_compress_single() {
@@ -1582,7 +1256,7 @@ final class ImgZ_Image_Compress {
 	}
 
 	/**
-	 * Cursor-paginated pending attachment IDs (supports entire library of any size without stopping at 200).
+	 * Cursor-paginated pending attachment IDs (processes entire library of any size).
 	 */
 	public static function ajax_next_ids() {
 		check_ajax_referer( IMGZ_IC_NONCE, 'nonce' );
@@ -1653,18 +1327,14 @@ final class ImgZ_Image_Compress {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_send_json_error( array(), 403 );
 		}
-		$prev   = self::get_settings();
 		$mode   = sanitize_key( wp_unslash( (string) ( $_POST['auto_compress_mode'] ?? 'background' ) ) );
 		$preset = sanitize_key( wp_unslash( (string) ( $_POST['compression_preset'] ?? 'balanced' ) ) );
-		$clean  = array_merge(
-			$prev,
-			array(
-				'auto_compress_mode' => in_array( $mode, array( 'background', 'upload', 'manual' ), true ) ? $mode : 'background',
-				'compression_preset' => in_array( $preset, array( 'lossless', 'balanced', 'aggressive' ), true ) ? $preset : 'balanced',
-				'keep_icc'           => ! empty( $_POST['keep_icc'] ) ? 1 : 0,
-				'strip_exif'         => ! empty( $_POST['strip_exif'] ) ? 1 : 0,
-				'backup_originals'   => ! empty( $_POST['backup_originals'] ) ? 1 : 0,
-			)
+		$clean  = array(
+			'auto_compress_mode' => in_array( $mode, array( 'background', 'upload', 'manual' ), true ) ? $mode : 'background',
+			'compression_preset' => in_array( $preset, array( 'lossless', 'balanced', 'aggressive' ), true ) ? $preset : 'balanced',
+			'keep_icc'           => ! empty( $_POST['keep_icc'] ) ? 1 : 0,
+			'strip_exif'         => ! empty( $_POST['strip_exif'] ) ? 1 : 0,
+			'backup_originals'   => ! empty( $_POST['backup_originals'] ) ? 1 : 0,
 		);
 		update_option( IMGZ_IC_OPTION, $clean, false );
 		wp_send_json_success( array( 'saved' => true ) );
@@ -1813,36 +1483,8 @@ final class ImgZ_Image_Compress {
             : '<div style="color:#64748b;">Marked as compressed</div><div style="font-size:12px;margin-top:3px;"><a href="#" class="imgz-ic-unmark">Undo</a></div>';
         }
       });
-      return;
-    }
-    var ref = ev.target.closest('#imgzIcRefreshAcc');
-    if(ref){
-      ref.disabled = true; ref.textContent = 'Syncing...';
-      post({ action:'imgz_ic_refresh_account' }).then(function(){ location.reload(); });
-      return;
-    }
-    var dis = ev.target.closest('#imgzIcDisconnect');
-    if(dis){
-      if(!confirm('Disconnect ImgZ.io account from this site?')) return;
-      dis.disabled = true;
-      post({ action:'imgz_ic_disconnect' }).then(function(){ location.reload(); });
     }
   });
-  var cForm = document.getElementById('imgzIcConnectForm');
-  if(cForm){
-    cForm.addEventListener('submit', function(ev){
-      ev.preventDefault();
-      var btn = document.getElementById('imgzIcConnectBtn'), msg = document.getElementById('imgzIcConnectMsg');
-      var key = (document.getElementById('imgzIcApiKey')||{}).value||'';
-      var consent = (document.getElementById('imgzIcConsent')||{}).checked ? '1' : '';
-      if(!consent){ msg.style.color = '#dc2626'; msg.textContent = 'Please check the consent box before connecting.'; return; }
-      btn.disabled = true; msg.textContent = 'Connecting...'; msg.style.color = '#475569';
-      post({ action:'imgz_ic_connect', api_key:key, consent:consent }).then(function(res){
-        if(res && res.success){ msg.style.color = '#15803d'; msg.textContent = '✓ Connected! Reloading...'; setTimeout(function(){ location.reload(); }, 500); }
-        else { btn.disabled = false; msg.style.color = '#dc2626'; msg.textContent = (res && res.data && res.data.message) ? String(res.data.message) : 'Connection failed.'; }
-      }).catch(function(){ btn.disabled = false; msg.style.color = '#dc2626'; msg.textContent = 'Network error.'; });
-    });
-  }
   var form = document.getElementById('imgzIcForm');
   if(form){
     form.addEventListener('submit', function(ev){
@@ -1948,9 +1590,6 @@ register_activation_hook( __FILE__, static function () {
 register_deactivation_hook( __FILE__, static function () {
 	wp_clear_scheduled_hook( IMGZ_IC_CRON_HOOK );
 	delete_transient( IMGZ_IC_STATS_CACHE_KEY );
-	delete_transient( IMGZ_IC_CACHE_KEY );
-	delete_transient( IMGZ_IC_ERR_CACHE_KEY );
-	delete_transient( IMGZ_IC_SYNC_LOCK_KEY );
 } );
 
 ImgZ_Image_Compress::init();
