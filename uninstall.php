@@ -12,9 +12,9 @@ defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 $imgz_ic_cleanup = static function () {
 	delete_option( 'imgz_ic_settings' );
 	delete_option( 'imgz_ic_last_sync_sig' );
+	delete_transient( 'imgz_ic_stats_cache' );
 	delete_transient( 'imgz_ic_account_cache' );
 	delete_transient( 'imgz_ic_account_err' );
-	delete_transient( 'imgz_ic_stats_cache' );
 	delete_transient( 'imgz_ic_sync_lock' );
 	wp_clear_scheduled_hook( 'imgz_ic_compress_single' );
 };
