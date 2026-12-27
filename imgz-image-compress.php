@@ -3,7 +3,7 @@
  * Plugin Name:       ImgZ Image Compress
  * Plugin URI:        https://github.com/imgz06/imgz-image-compress
  * Description:       Lightweight, 100% local image compression for WordPress (JPEG, PNG & WebP). No signup, no API key, no external network requests.
- * Version:           1.2.0
+ * Version:           1.2.1
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            ImgZ.io
@@ -17,7 +17,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'IMGZ_IC_VERSION', '1.2.0' );
+define( 'IMGZ_IC_VERSION', '1.2.1' );
 define( 'IMGZ_IC_DIR', plugin_dir_path( __FILE__ ) );
 define( 'IMGZ_IC_URL', plugin_dir_url( __FILE__ ) );
 define( 'IMGZ_IC_OPTION', 'imgz_ic_settings' );
@@ -271,6 +271,36 @@ final class ImgZ_Image_Compress {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * Count saved backup files inside wp-content/uploads/imgz-ic-backups/ (bounded scan).
+	 */
+	public static function count_backup_files() {
+		$dir = self::backup_dir_path();
+		if ( '' === $dir || ! is_dir( $dir ) ) {
+			return 0;
+		}
+		$count = 0;
+		try {
+			$it = new RecursiveIteratorIterator(
+				new RecursiveDirectoryIterator( $dir, FilesystemIterator::SKIP_DOTS )
+			);
+			foreach ( $it as $fi ) {
+				if ( $fi->isFile() ) {
+					$bn = $fi->getFilename();
+					if ( '.htaccess' !== $bn && 'index.php' !== $bn ) {
+						$count++;
+						if ( $count >= 9999 ) {
+							break;
+						}
+					}
+				}
+			}
+		} catch ( \Throwable $e ) {
+			return 0;
+		}
+		return $count;
 	}
 
 	public static function is_compressible( $attachment_id ) {
@@ -1023,6 +1053,8 @@ final class ImgZ_Image_Compress {
 	 * Clean, offline sidebar cards: Statistics + optional ImgZ Cloud Media info link.
 	 */
 	private static function render_sidebar_cards( $st ) {
+		$bk_on    = ! empty( self::get_settings()['backup_originals'] );
+		$bk_count = self::count_backup_files();
 		?>
 		<aside>
 			<div class="imgz-ic-card">
@@ -1032,19 +1064,36 @@ final class ImgZ_Image_Compress {
 				<div class="imgz-ic-kv"><span><?php esc_html_e( 'Images in library', 'imgz-image-compress' ); ?></span><strong id="imgzIcStatTot"><?php echo esc_html( number_format_i18n( $st['total'] ) ); ?></strong></div>
 				<div class="imgz-ic-kv"><span><?php esc_html_e( 'Processed', 'imgz-image-compress' ); ?></span><strong id="imgzIcStatDone"><?php echo esc_html( number_format_i18n( $st['done'] ) ); ?></strong></div>
 				<div class="imgz-ic-kv"><span><?php esc_html_e( 'Space saved', 'imgz-image-compress' ); ?></span><strong id="imgzIcStatSaved" style="color:#059669;"><?php echo esc_html( $st['saved_fmt'] ); ?></strong></div>
+				<div class="imgz-ic-kv">
+					<span><?php esc_html_e( 'Original backups', 'imgz-image-compress' ); ?></span>
+					<strong><?php echo esc_html( $bk_count > 0 ? sprintf( __( '%s files', 'imgz-image-compress' ), number_format_i18n( $bk_count ) ) : ( $bk_on ? __( 'On (0 yet)', 'imgz-image-compress' ) : __( 'Off', 'imgz-image-compress' ) ) ); ?></strong>
+				</div>
+				<?php if ( ! $bk_on && 0 === $bk_count && current_user_can( 'manage_options' ) ) : ?>
+					<p style="margin:8px 0 0;font-size:11.5px;color:#64748b;line-height:1.45;">
+						<?php esc_html_e( 'To show the 1-click Restore button after compressing new images, enable Backup originals in', 'imgz-image-compress' ); ?>
+						<a href="<?php echo esc_url( admin_url( 'admin.php?page=' . IMGZ_IC_SETTINGS_SLUG ) ); ?>"><?php esc_html_e( 'Settings', 'imgz-image-compress' ); ?></a>.
+					</p>
+				<?php endif; ?>
 				<?php if ( ! empty( $st['failed'] ) ) : ?>
 					<div class="imgz-ic-kv"><span><?php esc_html_e( 'Failed', 'imgz-image-compress' ); ?></span><strong style="color:#dc2626;"><?php echo esc_html( number_format_i18n( (int) $st['failed'] ) ); ?></strong></div>
 				<?php endif; ?>
 			</div>
 
 			<div class="imgz-ic-card" style="background:linear-gradient(180deg,#f8fbff 0%,#fff 100%);">
-				<span class="imgz-ic-pill is-pending" style="margin-bottom:8px;"><?php esc_html_e( 'Optional Upgrade', 'imgz-image-compress' ); ?></span>
-				<h3 style="margin-bottom:6px;"><?php esc_html_e( 'Need Cloud CDN & Auto WebP/AVIF?', 'imgz-image-compress' ); ?></h3>
-				<p style="font-size:12.5px;color:#475569;line-height:1.55;margin:0 0 12px;">
-					<?php esc_html_e( 'This standalone plugin never sends data outside your server. If you want global CDN offload, custom domains, and dynamic WebP/AVIF delivery, check out ImgZ Cloud Media.', 'imgz-image-compress' ); ?>
-				</p>
-				<a href="https://imgz.io/en/wordpress" target="_blank" rel="noopener noreferrer" class="button" style="width:100%;text-align:center;">
-					<?php esc_html_e( 'Explore ImgZ Cloud Media ↗', 'imgz-image-compress' ); ?>
+				<span class="imgz-ic-pill is-pending" style="margin-bottom:8px;"><?php esc_html_e( 'Free Local vs Cloud Pro', 'imgz-image-compress' ); ?></span>
+				<h3 style="margin-bottom:8px;"><?php esc_html_e( 'Need Cloud CDN & 24h Support?', 'imgz-image-compress' ); ?></h3>
+				<div style="font-size:12px;color:#334155;line-height:1.5;margin-bottom:10px;">
+					<div style="padding:6px 0;border-bottom:1px solid #f1f5f9;">
+						<strong><?php esc_html_e( 'Automated Background Cloud Upload', 'imgz-image-compress' ); ?></strong><br>
+						<span style="color:#64748b;"><?php esc_html_e( 'Free: Local only · Pro: 10,000/mo instant Cloud CDN + AVIF/WebP', 'imgz-image-compress' ); ?></span>
+					</div>
+					<div style="padding:6px 0;">
+						<strong><?php esc_html_e( 'Customer Support SLA', 'imgz-image-compress' ); ?></strong><br>
+						<span style="color:#64748b;"><?php esc_html_e( 'Free: Docs & GitHub · Pro: Priority Ticket (24h SLA)', 'imgz-image-compress' ); ?></span>
+					</div>
+				</div>
+				<a href="https://imgz.io/en/wordpress" target="_blank" rel="noopener noreferrer" class="button button-primary" style="width:100%;text-align:center;">
+					<?php esc_html_e( 'Explore ImgZ Cloud Pro ($39/yr) ↗', 'imgz-image-compress' ); ?>
 				</a>
 			</div>
 		</aside>
