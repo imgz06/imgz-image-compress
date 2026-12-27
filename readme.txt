@@ -4,7 +4,7 @@ Tags: image compression, optimize images, jpeg, png, webp
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.2.2
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -39,6 +39,10 @@ This plugin performs **zero external HTTP/API requests**. No images, filenames, 
 * **Backups**: Original backups are opt-in under **Settings** so disk space is not consumed unexpectedly. Enable it before bulk optimization if you want one-click Restore.
 
 == Changelog ==
+
+= 1.3.0 =
+* **Added**: Clean, non-blocking **Pro Cloud & Image Optimizer Features** preview in **Settings** and updated sidebar CTA directing Pro users to download **ImgZ Cloud Media** (`imgz.io/en/wordpress`) and connect their ImgZ.io Pro account (unlocks automatically with zero license keys).
+* **Maintained**: 100% pure offline local compression — zero external network requests, zero API keys, and all local features (Auto WP-Cron, Bulk Optimizer, Backup & Restore) remain completely free forever.
 
 = 1.2.2 =
 * **Improved**: Clarified **Free vs Pro** comparison copy for `Automated Background Compress & Optimize` (Free local WP-Cron CPU vs Pro 10,000/mo zero-CPU Cloud Auto AVIF/WebP) and `Customer Support SLA`.
