@@ -7,11 +7,13 @@ Built by [ImgZ.io](https://imgz.io) — free forever under GPLv2+.
 
 ## Features
 
-- **Visually Lossless Compression**
-  - **JPEG**: Progressive scan (`INTERLACE_PLANE`), smart chroma sampling (`4:4:4` / `4:2:2` / `4:2:0`), subtle thumbnail sharpening (`unsharpMask`), **ICC color profile preservation**.
+- **3 Quality Presets**
+  - **JPEG**: Progressive scan (`INTERLACE_PLANE`), smart chroma sampling (`4:4:4` / `4:2:2` / `4:2:0`), subtle thumbnail sharpening (`unsharpMask`), auto-orientation, **ICC color profile preservation**.
   - **PNG**: Lossless zlib level 9 preserving alpha transparency (crisp logos, UI screenshots, and text).
   - **WebP**: High quality (`method=6`, `alpha-quality=95`) with GD fallback.
-  - **Strict ≥ 3% Size Guard**: Only replaces a file when genuinely smaller (never bloats files or degrades optimal images).
+  - **Animated & Safety Guards**: Automatically skips animated WebP/APNG files and caps dimensions/file sizes (40 MP / 25 MB).
+  - **Strict ≥ 3% Size Guard + Integrity Check**: Validates generated images with `getimagesize()` before atomic replacement.
+- **Optional Original Backup & Restore**: Enable backups under **Settings & Account** to store originals inside a protected folder (`wp-content/uploads/imgz-ic-backups/`) and restore anytime.
 - **3-Way Automatic Compression**
   - Compress new uploads in the background (WP-Cron, recommended)
   - Compress synchronously during upload
@@ -29,7 +31,7 @@ Built by [ImgZ.io](https://imgz.io) — free forever under GPLv2+.
 
 | Preset | JPEG / WebP Quality | Best For |
 | :--- | :--- | :--- |
-| **Lossless** | `95` (`4:4:4` chroma) | Photography portfolios, logos, crisp graphics |
+| **High Quality** | `95` (`4:4:4` chroma, near-lossless) | Photography portfolios, logos, crisp graphics |
 | **Smart Balanced** *(Default)* | `88` | Everyday blogs, WooCommerce stores & landing pages |
 | **Compact** | `78` | High-volume galleries prioritizing smallest file size |
 
@@ -50,6 +52,10 @@ Built by [ImgZ.io](https://imgz.io) — free forever under GPLv2+.
 
 - **In-place optimization**: Files are replaced only when compression saves at least **3%**. To avoid bloating your hosting disk, originals are not duplicated — we recommend backing up your site before running Bulk Optimize for the first time (especially with the **Compact Q=78** preset).
 - **Use one ImgZ plugin**: If you already use **[ImgZ Cloud Media](https://imgz.io/en/wordpress)**, you do not need to install this standalone plugin (ImgZ Cloud Media already includes image compression + Cloud CDN offload).
+
+## Privacy & External Services
+
+By default, **zero external network requests** are made. If an Administrator **explicitly connects an ImgZ.io account** and checks the consent box, only `site_url`, `plugin_version`, `compressed_count`, and `compressed_saved_bytes` are synced (at most once every 5 minutes when changed). Images are **never** uploaded to ImgZ.io.
 
 ## Optional: Cloud CDN Offload
 
