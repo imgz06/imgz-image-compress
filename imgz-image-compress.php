@@ -3,7 +3,7 @@
  * Plugin Name:       ImgZ Image Compress
  * Plugin URI:        https://github.com/imgz06/imgz-image-compress
  * Description:       Lightweight, 100% local image compression for WordPress (JPEG, PNG & WebP). No signup, no API key, no external network requests.
- * Version:           1.2.1
+ * Version:           1.2.2
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            ImgZ.io
@@ -17,7 +17,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'IMGZ_IC_VERSION', '1.2.1' );
+define( 'IMGZ_IC_VERSION', '1.2.2' );
 define( 'IMGZ_IC_DIR', plugin_dir_path( __FILE__ ) );
 define( 'IMGZ_IC_URL', plugin_dir_url( __FILE__ ) );
 define( 'IMGZ_IC_OPTION', 'imgz_ic_settings' );
@@ -1084,8 +1084,8 @@ final class ImgZ_Image_Compress {
 				<h3 style="margin-bottom:8px;"><?php esc_html_e( 'Need Cloud CDN & 24h Support?', 'imgz-image-compress' ); ?></h3>
 				<div style="font-size:12px;color:#334155;line-height:1.5;margin-bottom:10px;">
 					<div style="padding:6px 0;border-bottom:1px solid #f1f5f9;">
-						<strong><?php esc_html_e( 'Automated Background Cloud Upload', 'imgz-image-compress' ); ?></strong><br>
-						<span style="color:#64748b;"><?php esc_html_e( 'Free: Local only · Pro: 10,000/mo instant Cloud CDN + AVIF/WebP', 'imgz-image-compress' ); ?></span>
+						<strong><?php esc_html_e( 'Automated Background Compress & Optimize', 'imgz-image-compress' ); ?></strong><br>
+						<span style="color:#64748b;"><?php esc_html_e( 'Free: Local CPU (WP-Cron) · Pro: 10,000/mo Cloud Auto (AVIF/WebP, zero host CPU)', 'imgz-image-compress' ); ?></span>
 					</div>
 					<div style="padding:6px 0;">
 						<strong><?php esc_html_e( 'Customer Support SLA', 'imgz-image-compress' ); ?></strong><br>
