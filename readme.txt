@@ -4,7 +4,7 @@ Tags: image compression, optimize images, jpeg, png, webp
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.2.1
+Stable tag: 1.2.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -39,6 +39,9 @@ This plugin performs **zero external HTTP/API requests**. No images, filenames, 
 * **Backups**: Original backups are opt-in under **Settings** so disk space is not consumed unexpectedly. Enable it before bulk optimization if you want one-click Restore.
 
 == Changelog ==
+
+= 1.2.2 =
+* **Improved**: Clarified **Free vs Pro** comparison copy for `Automated Background Compress & Optimize` (Free local WP-Cron CPU vs Pro 10,000/mo zero-CPU Cloud Auto AVIF/WebP) and `Customer Support SLA`.
 
 = 1.2.1 =
 * **Improved**: Added `Original backups` counter in the Statistics sidebar with a clear tip to enable Backup originals in Settings (so the 1-click `Restore` button appears for newly compressed images).
